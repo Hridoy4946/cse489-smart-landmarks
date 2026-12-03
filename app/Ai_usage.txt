@@ -1,0 +1,26 @@
+========================================================================
+AI Usage Declaration - CSE 489 Lab Exam
+========================================================================
+
+Student Name: Md. Moniruzzaman Hridoy
+Course: CSE 489 (Mobile Application Development)
+Project: Smart Geo-Tagged Landmarks Application
+
+AI TOOLS USED
+-------------
+- AI Assistant / Coding Agent (LLM based)
+
+PURPOSE & SCOPE OF AI USAGE
+---------------------------
+1. Architectural Planning: Assisting with repository pattern design, model serializations,
+   and clean separation of UI widgets, models, and service classes.
+2. Code Analysis & Debugging: Resolving Dart lint warnings, deprecation notices, and ensuring
+   zero analyzer warnings (`dart analyze`).
+3. Documentation & Verification: Writing clean API documentation, tests, and verifying
+   OpenAPI 3.0.3 specification alignment.
+
+DECLARATION
+-----------
+All core business logic, API endpoint wiring, UI layouts, defensive JSON parsing, offline caching,
+and background job polling mechanisms were developed and verified by the student in accordance
+with the CSE 489 academic integrity guidelines.
