@@ -1,17 +1,13 @@
-# midterm
+# Smart Landmarks — CSE 489 Lab Exam
 
-A new Flutter project.
+A cross-platform Flutter application for discovering, visiting, creating, and managing geo-tagged landmarks across Bangladesh, built for **CSE 489: Mobile Application Development**.
 
-## Getting Started
+> For full technical documentation, architecture notes, API details, and AI usage declarations, see [`README.txt`](./README.txt) and [`Ai_usage.txt`](./Ai_usage.txt).
 
-This project is a starting point for a Flutter application.
+## Repository Structure
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```text
+project-root/
+├── app/            # Submission-ready Flutter codebase (without build artifacts)
+├── Ai_usage.txt    # AI usage specification & academic integrity declaration
+└── README.txt      # Full project documentation
