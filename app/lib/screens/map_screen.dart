@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import '../models/landmark.dart';
 import '../services/api_service.dart';
 import '../services/landmark_repository.dart';
@@ -13,9 +14,22 @@ class MapScreen extends StatelessWidget {
 
   const MapScreen({super.key, required this.repository});
 
-  void _handleVisit(BuildContext context, Landmark landmark) async {
-    const userLat = 23.7771;
-    const userLon = 90.3994;
+  Future<void> _handleVisit(BuildContext context, Landmark landmark) async {
+    double userLat = 23.7771;
+    double userLon = 90.3994;
+
+    try {
+      Position? pos;
+      try {
+        pos = await Geolocator.getCurrentPosition(
+          locationSettings: LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 2)),
+        );
+      } catch (_) {}
+      if (pos != null) {
+        userLat = pos.latitude;
+        userLon = pos.longitude;
+      }
+    } catch (_) {}
 
     try {
       final record = await repository.visitLandmark(

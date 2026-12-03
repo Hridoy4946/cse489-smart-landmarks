@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'screens/main_navigation_screen.dart';
+import 'screens/splash_screen.dart';
 import 'services/landmark_repository.dart';
 
 void main() {
@@ -94,7 +94,7 @@ class _SmartLandmarksAppState extends State<SmartLandmarksApp> {
           brightness: Brightness.dark,
         ),
       ),
-      home: MainNavigationScreen(repository: _repository),
+      home: SplashScreen(repository: _repository),
     );
   }
 }

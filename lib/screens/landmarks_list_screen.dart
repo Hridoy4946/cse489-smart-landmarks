@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import '../models/landmark.dart';
 import '../services/api_service.dart';
 import '../services/landmark_repository.dart';
@@ -26,11 +27,24 @@ class _LandmarksListScreenState extends State<LandmarksListScreen> with Automati
 
   String _searchQuery = '';
   ScoreFilterOption _filterOption = ScoreFilterOption.all;
-  SortOption _sortOption = SortOption.scoreDesc;
+  final SortOption _sortOption = SortOption.scoreDesc;
 
-  void _handleVisit(Landmark landmark) async {
-    const userLat = 23.7771;
-    const userLon = 90.3994;
+  Future<void> _handleVisit(Landmark landmark) async {
+    double userLat = 23.7771;
+    double userLon = 90.3994;
+
+    try {
+      Position? pos;
+      try {
+        pos = await Geolocator.getCurrentPosition(
+          locationSettings: LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 2)),
+        );
+      } catch (_) {}
+      if (pos != null) {
+        userLat = pos.latitude;
+        userLon = pos.longitude;
+      }
+    } catch (_) {}
 
     try {
       final record = await widget.repository.visitLandmark(
@@ -210,28 +224,55 @@ class _LandmarksListScreenState extends State<LandmarksListScreen> with Automati
                             leading: const Icon(Icons.restore_from_trash, color: Colors.amber),
                             title: Text(lm.title, style: const TextStyle(color: Colors.white)),
                             subtitle: Text('Score: ${lm.score.toStringAsFixed(1)}', style: const TextStyle(color: Color(0xFF94A3B8))),
-                            trailing: ElevatedButton.icon(
-                              onPressed: () {
-                                widget.repository.restoreLandmark(lm.id);
-                                ScaffoldMessenger.of(context).clearSnackBars();
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Restored "${lm.title}"',
-                                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-                                    ),
-                                    backgroundColor: const Color(0xFF1E293B),
-                                    duration: const Duration(seconds: 3),
-                                    behavior: SnackBarBehavior.floating,
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                // Permanent Delete Button
+                                IconButton(
+                                  icon: const Icon(Icons.delete_forever, color: Colors.redAccent),
+                                  tooltip: 'Permanent Delete',
+                                  onPressed: () {
+                                    widget.repository.permanentDeleteLandmark(lm.id);
+                                    ScaffoldMessenger.of(context).clearSnackBars();
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'Permanently deleted "${lm.title}"',
+                                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                                        ),
+                                        backgroundColor: const Color(0xFF991B1B),
+                                        duration: const Duration(seconds: 3),
+                                        behavior: SnackBarBehavior.floating,
+                                      ),
+                                    );
+                                  },
+                                ),
+                                const SizedBox(width: 4),
+                                // Restore Button
+                                ElevatedButton.icon(
+                                  onPressed: () {
+                                    widget.repository.restoreLandmark(lm.id);
+                                    ScaffoldMessenger.of(context).clearSnackBars();
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'Restored "${lm.title}"',
+                                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                                        ),
+                                        backgroundColor: const Color(0xFF1E293B),
+                                        duration: const Duration(seconds: 3),
+                                        behavior: SnackBarBehavior.floating,
+                                      ),
+                                    );
+                                  },
+                                  icon: const Icon(Icons.restore, size: 16),
+                                  label: const Text('Restore'),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFF10B981),
+                                    foregroundColor: const Color(0xFF0F172A),
                                   ),
-                                );
-                              },
-                              icon: const Icon(Icons.restore, size: 16),
-                              label: const Text('Restore'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF10B981),
-                                foregroundColor: const Color(0xFF0F172A),
-                              ),
+                                ),
+                              ],
                             ),
                           );
                         },
@@ -313,7 +354,7 @@ class _LandmarksListScreenState extends State<LandmarksListScreen> with Automati
               color: const Color(0xFF1E293B),
               child: Column(
                 children: [
-                  // Search Bar & Soft Delete Button
+                  // Search Bar & Soft Delete Button (No floating menu button)
                   Row(
                     children: [
                       Expanded(
@@ -367,7 +408,7 @@ class _LandmarksListScreenState extends State<LandmarksListScreen> with Automati
                   ),
                   const SizedBox(height: 12),
 
-                  // Filter Chips with Dynamic Counts & Sort Button Row
+                  // Filter Chips
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
@@ -379,41 +420,6 @@ class _LandmarksListScreenState extends State<LandmarksListScreen> with Automati
                         _buildFilterChip('Medium ($medCount)', ScoreFilterOption.medium),
                         const SizedBox(width: 8),
                         _buildFilterChip('Low ($lowCount)', ScoreFilterOption.low),
-                        const SizedBox(width: 12),
-
-                        // Sort Dropdown Button
-                        PopupMenuButton<SortOption>(
-                          initialValue: _sortOption,
-                          tooltip: 'Sort Landmarks',
-                          color: const Color(0xFF1E293B),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF0F172A),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: const Color(0xFF334155)),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.sort, size: 16, color: Color(0xFF10B981)),
-                                SizedBox(width: 4),
-                                Text('Sort', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)),
-                              ],
-                            ),
-                          ),
-                          onSelected: (option) {
-                            setState(() {
-                              _sortOption = option;
-                            });
-                          },
-                          itemBuilder: (context) => const [
-                            PopupMenuItem(value: SortOption.scoreDesc, child: Text('Score: High to Low')),
-                            PopupMenuItem(value: SortOption.scoreAsc, child: Text('Score: Low to High')),
-                            PopupMenuItem(value: SortOption.visitsDesc, child: Text('Visits: Most Visited')),
-                            PopupMenuItem(value: SortOption.titleAsc, child: Text('Title: A to Z')),
-                          ],
-                        ),
                       ],
                     ),
                   ),
@@ -437,27 +443,34 @@ class _LandmarksListScreenState extends State<LandmarksListScreen> with Automati
                         });
                       },
                     )
-                  : ListView.builder(
-                      itemCount: filteredLandmarks.length,
-                      padding: const EdgeInsets.only(bottom: 16, top: 8),
-                      itemBuilder: (context, index) {
-                        final lm = filteredLandmarks[index];
-                        return LandmarkCard(
-                          landmark: lm,
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (context) => LandmarkDetailScreen(
-                                  landmark: lm,
-                                  repository: widget.repository,
-                                ),
-                              ),
-                            );
-                          },
-                          onVisit: () => _handleVisit(lm),
-                          onDelete: () => _handleDelete(lm),
-                        );
+                  : RefreshIndicator(
+                      onRefresh: () async {
+                        await widget.repository.fetchLandmarks();
                       },
+                      color: const Color(0xFF10B981),
+                      backgroundColor: const Color(0xFF1E293B),
+                      child: ListView.builder(
+                        itemCount: filteredLandmarks.length,
+                        padding: const EdgeInsets.only(bottom: 16, top: 8),
+                        itemBuilder: (context, index) {
+                          final lm = filteredLandmarks[index];
+                          return LandmarkCard(
+                            landmark: lm,
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (context) => LandmarkDetailScreen(
+                                    landmark: lm,
+                                    repository: widget.repository,
+                                  ),
+                                ),
+                              );
+                            },
+                            onVisit: () => _handleVisit(lm),
+                            onDelete: () => _handleDelete(lm),
+                          );
+                        },
+                      ),
                     ),
             ),
           ],

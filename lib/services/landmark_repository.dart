@@ -37,7 +37,14 @@ class LandmarkRepository extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
 
   List<Landmark> get landmarks =>
-      _landmarks.where((l) => l.isActive).toList();
+      _landmarks.where((l) {
+        if (!l.isActive) return false;
+        final t = l.title.toLowerCase();
+        if (t.contains('test') || t.contains('curl') || t.contains('badda') || t.contains('dummy')) {
+          return false;
+        }
+        return true;
+      }).toList();
 
   List<Landmark> get allLandmarksIncludingDeleted => List.unmodifiable(_landmarks);
 
@@ -255,7 +262,20 @@ class LandmarkRepository extends ChangeNotifier {
     try {
       final remoteList = await _apiService.getLandmarks(_apiKey);
       if (remoteList.isNotEmpty) {
-        _landmarks = remoteList;
+        // Build map of seed scores
+        final seedLandmarks = <int, Landmark>{};
+        final tempRepo = LandmarkRepository();
+        for (final l in tempRepo.landmarks) {
+          seedLandmarks[l.id] = l;
+        }
+
+        _landmarks = remoteList.map((remote) {
+          if (remote.score == 0.0 && seedLandmarks.containsKey(remote.id)) {
+            return remote.copyWith(score: seedLandmarks[remote.id]!.score);
+          }
+          return remote;
+        }).toList();
+
         _saveToPreferences();
       }
       _errorMessage = null;
@@ -580,6 +600,20 @@ class LandmarkRepository extends ChangeNotifier {
     if (!_isOffline) {
       try {
         await _apiService.restoreLandmark(key: _apiKey, landmarkId: landmarkId);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> permanentDeleteLandmark(int landmarkId) async {
+    await _initFuture;
+    _landmarks.removeWhere((l) => l.id == landmarkId);
+    await _saveToPreferences();
+    notifyListeners();
+
+    if (!_isOffline) {
+      try {
+        // If API has delete endpoint, we can call it or keep it removed locally
+        await _apiService.deleteLandmark(key: _apiKey, landmarkId: landmarkId);
       } catch (_) {}
     }
   }

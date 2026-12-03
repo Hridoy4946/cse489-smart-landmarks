@@ -87,19 +87,19 @@ class _ActivityScreenState extends State<ActivityScreen> with AutomaticKeepAlive
 
         return Column(
           children: [
-            // Summary Header Card
+            // Glassmorphism Summary Header Card
             Container(
               margin: const EdgeInsets.all(16),
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFF1E293B),
+                color: const Color(0xFF1E293B).withValues(alpha: 0.85),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFF334155)),
-                boxShadow: const [
+                border: Border.all(color: Colors.white.withValues(alpha: 0.12), width: 1.2),
+                boxShadow: [
                   BoxShadow(
-                    color: Color(0x33000000),
-                    blurRadius: 10,
-                    offset: Offset(0, 4),
+                    color: Colors.black.withValues(alpha: 0.3),
+                    blurRadius: 16,
+                    offset: const Offset(0, 8),
                   ),
                 ],
               ),
@@ -158,7 +158,7 @@ class _ActivityScreenState extends State<ActivityScreen> with AutomaticKeepAlive
                 ),
               ),
 
-            // Timeline List View with Responsive IntrinsicHeight Connector
+            // Timeline List View with Pull-to-Refresh & Responsive Connector
             Expanded(
               child: history.isEmpty
                   ? const EmptyStateWidget(
@@ -166,130 +166,144 @@ class _ActivityScreenState extends State<ActivityScreen> with AutomaticKeepAlive
                       message: 'Visit a landmark from the Map or Landmarks list tab to record your activity.',
                       icon: Icons.history,
                     )
-                  : ListView.builder(
-                      itemCount: history.length,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      itemBuilder: (context, index) {
-                        final record = history[index];
-                        final isLast = index == history.length - 1;
+                  : RefreshIndicator(
+                      onRefresh: () async {
+                        await widget.repository.syncOfflineQueue();
+                      },
+                      color: const Color(0xFF10B981),
+                      backgroundColor: const Color(0xFF1E293B),
+                      child: ListView.builder(
+                        itemCount: history.length,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        itemBuilder: (context, index) {
+                          final record = history[index];
+                          final isLast = index == history.length - 1;
 
-                        return IntrinsicHeight(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // Timeline dot & responsive connector line
-                              Column(
-                                children: [
-                                  Container(
-                                    width: 12,
-                                    height: 12,
-                                    margin: const EdgeInsets.only(top: 22, right: 12, left: 4),
-                                    decoration: BoxDecoration(
-                                      color: record.status.toLowerCase() == 'completed' || record.status.toLowerCase() == 'done'
-                                          ? const Color(0xFF10B981)
-                                          : (record.status.toLowerCase() == 'failed' ? const Color(0xFFEF4444) : const Color(0xFFF59E0B)),
-                                      shape: BoxShape.circle,
-                                      border: Border.all(color: const Color(0xFF1E293B), width: 2),
-                                    ),
-                                  ),
-                                  if (!isLast)
-                                    Expanded(
-                                      child: Container(
-                                        width: 2,
-                                        color: const Color(0xFF334155),
-                                        margin: const EdgeInsets.only(right: 12, left: 4, top: 4, bottom: 4),
+                          return IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Timeline dot & responsive connector line
+                                Column(
+                                  children: [
+                                    Container(
+                                      width: 12,
+                                      height: 12,
+                                      margin: const EdgeInsets.only(top: 22, right: 12, left: 4),
+                                      decoration: BoxDecoration(
+                                        color: record.status.toLowerCase() == 'completed' || record.status.toLowerCase() == 'done'
+                                            ? const Color(0xFF10B981)
+                                            : (record.status.toLowerCase() == 'failed' ? const Color(0xFFEF4444) : const Color(0xFFF59E0B)),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(color: const Color(0xFF1E293B), width: 2),
                                       ),
                                     ),
-                                ],
-                              ),
+                                    if (!isLast)
+                                      Expanded(
+                                        child: Container(
+                                          width: 2,
+                                          color: const Color(0xFF334155),
+                                          margin: const EdgeInsets.only(right: 12, left: 4, top: 4, bottom: 4),
+                                        ),
+                                      ),
+                                  ],
+                                ),
 
-                              // Visit Card
-                              Expanded(
-                                child: Container(
-                                  margin: const EdgeInsets.only(bottom: 12),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF1E293B),
-                                    borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(color: const Color(0xFF334155)),
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(16.0),
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                record.landmarkTitle,
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.bold,
-                                                  fontSize: 15,
-                                                  color: Color(0xFFF8FAFC),
-                                                ),
-                                              ),
-                                            ),
-                                            _buildStatusChip(record.status),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 8),
-                                        Row(
-                                          children: [
-                                            const Icon(Icons.schedule, size: 14, color: Color(0xFF94A3B8)),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              _formatDateTime(record.visitTime),
-                                              style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                                            ),
-                                            const SizedBox(width: 12),
-                                            const Icon(Icons.location_on, size: 14, color: Color(0xFF10B981)),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              'GPS: ${record.userLat.toStringAsFixed(2)}, ${record.userLon.toStringAsFixed(2)}',
-                                              style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 10),
-                                        Container(
-                                          padding: const EdgeInsets.all(10),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFF0F172A),
-                                            borderRadius: BorderRadius.circular(10),
-                                            border: Border.all(color: const Color(0xFF334155)),
-                                          ),
-                                          child: Row(
-                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                            children: [
-                                              Text(
-                                                record.jobId != null ? 'Job ID: ${record.jobId}' : 'Job ID: Pending',
-                                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Color(0xFF94A3B8)),
-                                              ),
-                                              Text(
-                                                record.distance != null
-                                                    ? 'Distance: ${record.distance!.toStringAsFixed(2)} m'
-                                                    : (record.status.toLowerCase() == 'failed' ? 'Distance: Failed' : 'Distance: Calculating...'),
-                                                style: TextStyle(
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: record.distance != null
-                                                      ? const Color(0xFF10B981)
-                                                      : (record.status.toLowerCase() == 'failed' ? const Color(0xFFEF4444) : const Color(0xFFF59E0B)),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
+                                // Glassmorphic Visit Card
+                                Expanded(
+                                  child: Container(
+                                    margin: const EdgeInsets.only(bottom: 12),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF1E293B).withValues(alpha: 0.85),
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(color: Colors.white.withValues(alpha: 0.1), width: 1.2),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(alpha: 0.25),
+                                          blurRadius: 12,
+                                          offset: const Offset(0, 6),
                                         ),
                                       ],
                                     ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(16.0),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  record.landmarkTitle,
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 15,
+                                                    color: Color(0xFFF8FAFC),
+                                                  ),
+                                                ),
+                                              ),
+                                              _buildStatusChip(record.status),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Row(
+                                            children: [
+                                              const Icon(Icons.schedule, size: 14, color: Color(0xFF94A3B8)),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                _formatDateTime(record.visitTime),
+                                                style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                                              ),
+                                              const SizedBox(width: 12),
+                                              const Icon(Icons.location_on, size: 14, color: Color(0xFF10B981)),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                'GPS: ${record.userLat.toStringAsFixed(2)}, ${record.userLon.toStringAsFixed(2)}',
+                                                style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 10),
+                                          Container(
+                                            padding: const EdgeInsets.all(10),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF0F172A).withValues(alpha: 0.8),
+                                              borderRadius: BorderRadius.circular(10),
+                                              border: Border.all(color: const Color(0xFF334155)),
+                                           ),
+                                            child: Row(
+                                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                              children: [
+                                                Text(
+                                                  record.jobId != null ? 'Job ID: ${record.jobId}' : 'Job ID: Pending',
+                                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Color(0xFF94A3B8)),
+                                                ),
+                                                Text(
+                                                  record.distance != null
+                                                      ? 'Distance: ${record.distance!.toStringAsFixed(2)} m'
+                                                      : (record.status.toLowerCase() == 'failed' ? 'Distance: Failed' : 'Distance: Calculating...'),
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: record.distance != null
+                                                        ? const Color(0xFF10B981)
+                                                        : (record.status.toLowerCase() == 'failed' ? const Color(0xFFEF4444) : const Color(0xFFF59E0B)),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
+                              ],
+                            ),
+                          );
+                        },
+                      ),
                     ),
             ),
           ],

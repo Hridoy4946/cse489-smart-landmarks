@@ -147,8 +147,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             label: 'Map',
           ),
           NavigationDestination(
-            icon: Icon(Icons.view_headline_outlined),
-            selectedIcon: Icon(Icons.view_headline),
+            icon: Icon(Icons.list_alt_outlined),
+            selectedIcon: Icon(Icons.list_alt),
             label: 'Landmarks',
           ),
           NavigationDestination(

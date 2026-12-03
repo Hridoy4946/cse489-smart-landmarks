@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:midterm/models/landmark.dart';
+import 'package:midterm/models/visit_job.dart';
 import 'package:midterm/services/api_service.dart';
 import 'package:midterm/services/landmark_repository.dart';
 
@@ -29,6 +31,17 @@ void main() {
                 'visit_count': 5,
                 'avg_distance': 100.0,
                 'score': 92.0,
+              },
+              {
+                'id': 2,
+                'title': "Unvisited Spot",
+                'lat': 23.7,
+                'lon': 90.4,
+                'image': '',
+                'is_active': 1,
+                'visit_count': 0,
+                'avg_distance': 0.0,
+                'score': 0.0,
               }
             ]),
             200,
@@ -62,16 +75,35 @@ void main() {
       await repository.isInitialized;
     });
 
-    test('Initial seed landmarks are loaded', () {
+    test('Initial seed landmarks are loaded with valid scores', () {
       expect(repository.landmarks.isNotEmpty, true);
       expect(repository.apiKey, '21201316');
+      for (final lm in repository.landmarks) {
+        expect(lm.score > 0.0, true);
+      }
     });
 
-    test('Updating API key updates apiKey and fetches remote', () async {
+    test('Updating API key updates apiKey and fetches remote landmarks', () async {
       repository.setApiKey('valid_key');
       expect(repository.apiKey, 'valid_key');
       await repository.fetchLandmarks();
       expect(repository.landmarks.first.title, "Cox's Bazar");
+      expect(repository.landmarks.first.score, 92.0);
+    });
+
+    test('Landmark.fromJson sanitizes 0.0 or missing scores to baseline 50.0', () {
+      final jsonWithZeroScore = {
+        'id': 99,
+        'title': 'New Spot',
+        'lat': 23.5,
+        'lon': 90.5,
+        'image': '',
+        'score': 0.0,
+      };
+
+      final landmark = Landmark.fromJson(jsonWithZeroScore);
+      expect(landmark.score, 50.0);
+      expect(landmark.fullImageUrl.isNotEmpty, true);
     });
 
     test('Offline visit queues record correctly', () async {
@@ -120,7 +152,7 @@ void main() {
       expect(repository.offlineQueue.isEmpty, true);
     });
 
-    test('Soft delete and restore landmarks', () async {
+    test('Soft delete, permanent delete, and restore landmarks', () async {
       final landmark = repository.landmarks.first;
       final initialCount = repository.landmarks.length;
 
@@ -131,6 +163,17 @@ void main() {
       await repository.restoreLandmark(landmark.id);
       expect(repository.landmarks.length, initialCount);
       expect(repository.softDeletedLandmarks.isEmpty, true);
+
+      await repository.deleteLandmark(landmark.id);
+      await repository.permanentDeleteLandmark(landmark.id);
+      expect(repository.softDeletedLandmarks.isEmpty, true);
+    });
+
+    test('VisitJob model parsing', () {
+      final job = VisitJob.fromJson({'job_id': 101, 'status': 'done', 'distance': 350.75});
+      expect(job.jobId, 101);
+      expect(job.isDone, true);
+      expect(job.distance, 350.75);
     });
   });
 }

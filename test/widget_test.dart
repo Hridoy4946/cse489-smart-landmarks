@@ -6,7 +6,9 @@ void main() {
   testWidgets('Smart Landmarks app smoke test', (WidgetTester tester) async {
     // Build our app and trigger frames.
     await tester.pumpWidget(const SmartLandmarksApp());
-    await tester.pump(const Duration(milliseconds: 500));
+    // Advance time past the 1.8s splash timer
+    await tester.pump(const Duration(milliseconds: 1850));
+    await tester.pump(const Duration(milliseconds: 600));
 
     // Verify that app bar title exists
     expect(find.text('Smart Landmarks'), findsOneWidget);

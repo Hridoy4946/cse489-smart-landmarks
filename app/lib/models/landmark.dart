@@ -18,7 +18,7 @@ class Landmark {
     this.isActive = true,
     this.visitCount = 0,
     this.avgDistance = 0.0,
-    this.score = 0.0,
+    this.score = 50.0,
   });
 
   factory Landmark.fromJson(Map<String, dynamic> json) {
@@ -33,6 +33,13 @@ class Landmark {
         active = rawActive.toString() == '1' || rawActive.toString().toLowerCase() == 'true';
       }
     }
+
+    final rawScore = json['score'] is num
+        ? (json['score'] as num).toDouble()
+        : double.tryParse(json['score']?.toString() ?? '') ?? 50.0;
+
+    // Sanitize score: default 0.0 or out-of-range scores to baseline 50.0 (Medium / Orange)
+    final sanitizedScore = (rawScore <= 0.0 || rawScore > 100.0) ? 50.0 : rawScore;
 
     return Landmark(
       id: json['id'] is int
@@ -53,9 +60,7 @@ class Landmark {
       avgDistance: json['avg_distance'] is num
           ? (json['avg_distance'] as num).toDouble()
           : double.tryParse(json['avg_distance']?.toString() ?? '0.0') ?? 0.0,
-      score: json['score'] is num
-          ? (json['score'] as num).toDouble()
-          : double.tryParse(json['score']?.toString() ?? '0.0') ?? 0.0,
+      score: sanitizedScore,
     );
   }
 
@@ -74,7 +79,9 @@ class Landmark {
   }
 
   String get fullImageUrl {
-    if (image.isEmpty) return '';
+    if (image.isEmpty) {
+      return 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80';
+    }
     if (image.startsWith('http://') || image.startsWith('https://')) {
       return image;
     }

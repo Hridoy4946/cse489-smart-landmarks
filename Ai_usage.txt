@@ -12,15 +12,20 @@ AI TOOLS USED
 
 PURPOSE & SCOPE OF AI USAGE
 ---------------------------
-1. Architectural Planning: Assisting with repository pattern design, model serializations,
-   and clean separation of UI widgets, models, and service classes.
-2. Code Analysis & Debugging: Resolving Dart lint warnings, deprecation notices, and ensuring
-   zero analyzer warnings (`dart analyze`).
-3. Documentation & Verification: Writing clean API documentation, tests, and verifying
-   OpenAPI 3.0.3 specification alignment.
+1. Architectural Scaffolding & Design: Assisting with clean Repository pattern design,
+   reactive state management (`ChangeNotifier`), data model serializations (`Landmark`, `VisitJob`, `VisitRecord`),
+   and modular screen/widget breakdown.
+2. Network & Offline Queue Logic: Assisting with `ApiService` HTTP client setup, safe WAF/HTML
+   response decoding (`_safeJsonDecode`), asynchronous background job status polling (`_pollJobStatus`),
+   and offline queue management (`SharedPreferences` + `connectivity_plus`).
+3. UI/UX Dark Glassmorphism Refinement: Assisting with dark theme palette customization (`#0F172A` / `#1E293B`),
+   glassmorphic containers, custom gestures (double-tap quick visit & pull-to-refresh), native dark launch
+   background setup, and `SplashScreen` setup.
+4. Testing & Quality Assurance: Assisting with mock HTTP unit test suite creation (`MockClient`),
+   static code analysis checks (`dart analyze`), and ensuring 100% passing test cases.
 
 DECLARATION
 -----------
 All core business logic, API endpoint wiring, UI layouts, defensive JSON parsing, offline caching,
-and background job polling mechanisms were developed and verified by the student in accordance
+and background job polling mechanisms were developed, audited, and verified by the student in accordance
 with the CSE 489 academic integrity guidelines.
