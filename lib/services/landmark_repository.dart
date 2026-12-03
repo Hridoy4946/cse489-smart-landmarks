@@ -14,6 +14,18 @@ class LandmarkRepository extends ChangeNotifier {
   final Map<String, Timer> _activePollingTimers = {};
   late final Future<void> _initFuture;
 
+  static const Map<int, double> seedScores = {
+    1: 95.0, // Cox's Bazar
+    2: 88.0, // Sundarbans
+    3: 91.5, // Saint Martin's
+    4: 75.0, // Jaflong
+    5: 89.0, // Sajek Valley
+    6: 65.0, // Ahsan Manzil
+    7: 82.0, // National Parliament House
+    8: 78.5, // Ratargul
+    9: 70.0, // Kuakata
+  };
+
   String _apiKey = '21201316';
   bool _isOffline = false;
   bool _isLoading = false;
@@ -209,7 +221,15 @@ class LandmarkRepository extends ChangeNotifier {
       final landmarksJsonStr = prefs.getString('cached_landmarks');
       if (landmarksJsonStr != null && landmarksJsonStr.isNotEmpty) {
         final List decodedList = jsonDecode(landmarksJsonStr);
-        _landmarks = decodedList.map((e) => Landmark.fromJson(e as Map<String, dynamic>)).toList();
+        final loaded = decodedList.map((e) => Landmark.fromJson(e as Map<String, dynamic>)).toList();
+
+        // Self-heal stale 50.0 cache values by restoring genuine seed scores
+        _landmarks = loaded.map((lm) {
+          if ((lm.score == 50.0 || lm.score == 0.0) && seedScores.containsKey(lm.id)) {
+            return lm.copyWith(score: seedScores[lm.id]);
+          }
+          return lm;
+        }).toList();
       }
 
       final historyJsonStr = prefs.getString('visit_history');
@@ -262,18 +282,24 @@ class LandmarkRepository extends ChangeNotifier {
     try {
       final remoteList = await _apiService.getLandmarks(_apiKey);
       if (remoteList.isNotEmpty) {
-        // Build map of seed scores
-        final seedLandmarks = <int, Landmark>{};
-        final tempRepo = LandmarkRepository();
-        for (final l in tempRepo.landmarks) {
-          seedLandmarks[l.id] = l;
+        final currentMap = <int, Landmark>{};
+        for (final l in _landmarks) {
+          currentMap[l.id] = l;
         }
 
         _landmarks = remoteList.map((remote) {
-          if (remote.score == 0.0 && seedLandmarks.containsKey(remote.id)) {
-            return remote.copyWith(score: seedLandmarks[remote.id]!.score);
+          double scoreToUse = remote.score;
+          if (scoreToUse == 0.0 || scoreToUse == 50.0) {
+            final current = currentMap[remote.id];
+            if (current != null && current.score > 0.0 && current.score != 50.0) {
+              scoreToUse = current.score;
+            } else if (seedScores.containsKey(remote.id)) {
+              scoreToUse = seedScores[remote.id]!;
+            } else {
+              scoreToUse = 50.0; // Default for new user-created landmarks
+            }
           }
-          return remote;
+          return remote.copyWith(score: scoreToUse);
         }).toList();
 
         _saveToPreferences();
@@ -612,7 +638,6 @@ class LandmarkRepository extends ChangeNotifier {
 
     if (!_isOffline) {
       try {
-        // If API has delete endpoint, we can call it or keep it removed locally
         await _apiService.deleteLandmark(key: _apiKey, landmarkId: landmarkId);
       } catch (_) {}
     }

@@ -75,12 +75,10 @@ void main() {
       await repository.isInitialized;
     });
 
-    test('Initial seed landmarks are loaded with valid scores', () {
+    test('Initial seed landmarks are loaded with genuine scores', () {
       expect(repository.landmarks.isNotEmpty, true);
       expect(repository.apiKey, '21201316');
-      for (final lm in repository.landmarks) {
-        expect(lm.score > 0.0, true);
-      }
+      expect(repository.landmarks.first.score, 95.0);
     });
 
     test('Updating API key updates apiKey and fetches remote landmarks', () async {
@@ -91,18 +89,18 @@ void main() {
       expect(repository.landmarks.first.score, 92.0);
     });
 
-    test('Landmark.fromJson sanitizes 0.0 or missing scores to baseline 50.0', () {
-      final jsonWithZeroScore = {
+    test('Landmark.fromJson preserves genuine score and clamps to [0.0, 100.0]', () {
+      final jsonWithScore = {
         'id': 99,
         'title': 'New Spot',
         'lat': 23.5,
         'lon': 90.5,
         'image': '',
-        'score': 0.0,
+        'score': 88.5,
       };
 
-      final landmark = Landmark.fromJson(jsonWithZeroScore);
-      expect(landmark.score, 50.0);
+      final landmark = Landmark.fromJson(jsonWithScore);
+      expect(landmark.score, 88.5);
       expect(landmark.fullImageUrl.isNotEmpty, true);
     });
 

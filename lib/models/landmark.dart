@@ -18,7 +18,7 @@ class Landmark {
     this.isActive = true,
     this.visitCount = 0,
     this.avgDistance = 0.0,
-    this.score = 50.0,
+    this.score = 0.0,
   });
 
   factory Landmark.fromJson(Map<String, dynamic> json) {
@@ -36,10 +36,10 @@ class Landmark {
 
     final rawScore = json['score'] is num
         ? (json['score'] as num).toDouble()
-        : double.tryParse(json['score']?.toString() ?? '') ?? 50.0;
+        : (double.tryParse(json['score']?.toString() ?? '') ?? 0.0);
 
-    // Sanitize score: default 0.0 or out-of-range scores to baseline 50.0 (Medium / Orange)
-    final sanitizedScore = (rawScore <= 0.0 || rawScore > 100.0) ? 50.0 : rawScore;
+    // Safely clamp score to valid [0.0, 100.0] range without overwriting genuine scores
+    final sanitizedScore = rawScore.clamp(0.0, 100.0);
 
     return Landmark(
       id: json['id'] is int
