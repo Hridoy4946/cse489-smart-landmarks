@@ -312,8 +312,8 @@ class _AddLandmarkScreenState extends State<AddLandmarkScreen> with AutomaticKee
     if (!_formKey.currentState!.validate()) return;
 
     final title = _titleController.text.trim();
-    final lat = double.tryParse(_latController.text.trim()) ?? 23.7771;
-    final lon = double.tryParse(_lonController.text.trim()) ?? 90.3994;
+    final lat = double.tryParse(_latController.text.trim()) ?? 23.7734542;
+    final lon = double.tryParse(_lonController.text.trim()) ?? 90.4244838;
 
     List<int>? imageBytes;
     String? imageName;
@@ -472,7 +472,7 @@ class _AddLandmarkScreenState extends State<AddLandmarkScreen> with AutomaticKee
                           decoration: const InputDecoration(
                             labelText: 'Latitude *',
                             labelStyle: TextStyle(color: Color(0xFF94A3B8)),
-                            hintText: 'e.g. 23.7771',
+                            hintText: 'e.g. 23.7734542',
                             hintStyle: TextStyle(color: Color(0xFF64748B)),
                             prefixIcon: Icon(Icons.location_on_outlined, color: Color(0xFF10B981)),
                             filled: true,
@@ -502,7 +502,7 @@ class _AddLandmarkScreenState extends State<AddLandmarkScreen> with AutomaticKee
                           decoration: const InputDecoration(
                             labelText: 'Longitude *',
                             labelStyle: TextStyle(color: Color(0xFF94A3B8)),
-                            hintText: 'e.g. 90.3994',
+                            hintText: 'e.g. 90.4244838',
                             hintStyle: TextStyle(color: Color(0xFF64748B)),
                             prefixIcon: Icon(Icons.location_on_outlined, color: Color(0xFF10B981)),
                             filled: true,

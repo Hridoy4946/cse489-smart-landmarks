@@ -87,17 +87,17 @@ class _ActivityScreenState extends State<ActivityScreen> with AutomaticKeepAlive
 
         return Column(
           children: [
-            // Glassmorphism Summary Header Card
+            // Premium Glassmorphism Summary Header Card
             Container(
               margin: const EdgeInsets.all(16),
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: const Color(0xFF1E293B).withValues(alpha: 0.85),
+                color: const Color(0xFF1E293B).withValues(alpha: 0.88),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.12), width: 1.2),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.08), width: 1.2),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.3),
+                    color: Colors.black.withValues(alpha: 0.35),
                     blurRadius: 16,
                     offset: const Offset(0, 8),
                   ),
@@ -113,10 +113,15 @@ class _ActivityScreenState extends State<ActivityScreen> with AutomaticKeepAlive
                           'Visit Activity Log',
                           style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Total: ${history.length} • Completed: $completedCount • Queued: $queuedCount',
-                          style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            _buildCounterPill('Total: ${history.length}', const Color(0xFF38BDF8)),
+                            _buildCounterPill('Completed: $completedCount', const Color(0xFF10B981)),
+                            _buildCounterPill('Queued: $queuedCount', const Color(0xFFF59E0B)),
+                          ],
                         ),
                       ],
                     ),
@@ -214,13 +219,13 @@ class _ActivityScreenState extends State<ActivityScreen> with AutomaticKeepAlive
                                   child: Container(
                                     margin: const EdgeInsets.only(bottom: 12),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF1E293B).withValues(alpha: 0.85),
-                                      borderRadius: BorderRadius.circular(16),
-                                      border: Border.all(color: Colors.white.withValues(alpha: 0.1), width: 1.2),
+                                      color: const Color(0xFF1E293B).withValues(alpha: 0.88),
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(color: Colors.white.withValues(alpha: 0.08), width: 1.2),
                                       boxShadow: [
                                         BoxShadow(
-                                          color: Colors.black.withValues(alpha: 0.25),
-                                          blurRadius: 12,
+                                          color: Colors.black.withValues(alpha: 0.3),
+                                          blurRadius: 14,
                                           offset: const Offset(0, 6),
                                         ),
                                       ],
@@ -260,7 +265,11 @@ class _ActivityScreenState extends State<ActivityScreen> with AutomaticKeepAlive
                                               const SizedBox(width: 4),
                                               Text(
                                                 'GPS: ${record.userLat.toStringAsFixed(2)}, ${record.userLon.toStringAsFixed(2)}',
-                                                style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  color: Color(0xFF94A3B8),
+                                                  fontFeatures: [FontFeature.tabularFigures()],
+                                                ),
                                               ),
                                             ],
                                           ),
@@ -270,14 +279,19 @@ class _ActivityScreenState extends State<ActivityScreen> with AutomaticKeepAlive
                                             decoration: BoxDecoration(
                                               color: const Color(0xFF0F172A).withValues(alpha: 0.8),
                                               borderRadius: BorderRadius.circular(10),
-                                              border: Border.all(color: const Color(0xFF334155)),
-                                           ),
+                                              border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+                                            ),
                                             child: Row(
                                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                               children: [
                                                 Text(
                                                   record.jobId != null ? 'Job ID: ${record.jobId}' : 'Job ID: Pending',
-                                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Color(0xFF94A3B8)),
+                                                  style: const TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w500,
+                                                    color: Color(0xFF94A3B8),
+                                                    fontFeatures: [FontFeature.tabularFigures()],
+                                                  ),
                                                 ),
                                                 Text(
                                                   record.distance != null
@@ -286,6 +300,7 @@ class _ActivityScreenState extends State<ActivityScreen> with AutomaticKeepAlive
                                                   style: TextStyle(
                                                     fontSize: 12,
                                                     fontWeight: FontWeight.bold,
+                                                    fontFeatures: const [FontFeature.tabularFigures()],
                                                     color: record.distance != null
                                                         ? const Color(0xFF10B981)
                                                         : (record.status.toLowerCase() == 'failed' ? const Color(0xFFEF4444) : const Color(0xFFF59E0B)),
@@ -309,6 +324,21 @@ class _ActivityScreenState extends State<ActivityScreen> with AutomaticKeepAlive
           ],
         );
       },
+    );
+  }
+
+  Widget _buildCounterPill(String text, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.bold, fontFeatures: const [FontFeature.tabularFigures()]),
+      ),
     );
   }
 }

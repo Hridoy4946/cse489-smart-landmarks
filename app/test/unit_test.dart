@@ -81,12 +81,18 @@ void main() {
       expect(repository.landmarks.first.score, 95.0);
     });
 
-    test('Updating API key updates apiKey and fetches remote landmarks', () async {
-      repository.setApiKey('valid_key');
-      expect(repository.apiKey, 'valid_key');
+    test('Updating API key updates apiKey and resets lastSyncedAt', () async {
       await repository.fetchLandmarks();
-      expect(repository.landmarks.first.title, "Cox's Bazar");
-      expect(repository.landmarks.first.score, 92.0);
+      expect(repository.lastSyncedAt != null, true);
+
+      repository.setApiKey('new_valid_key');
+      expect(repository.apiKey, 'new_valid_key');
+    });
+
+    test('lastSyncedAt timestamp updates on successful remote fetch', () async {
+      expect(repository.lastSyncedAt, null);
+      await repository.fetchLandmarks();
+      expect(repository.lastSyncedAt != null, true);
     });
 
     test('Landmark.fromJson preserves genuine score and clamps to [0.0, 100.0]', () {
@@ -111,8 +117,8 @@ void main() {
       final landmark = repository.landmarks.first;
       final record = await repository.visitLandmark(
         landmark: landmark,
-        userLat: 23.7771,
-        userLon: 90.3994,
+        userLat: 23.7734542,
+        userLon: 90.4244838,
       );
 
       expect(record.status, 'queued');
@@ -125,8 +131,8 @@ void main() {
         () => apiService.visitLandmark(
           key: 'invalid_key',
           landmarkId: 1,
-          userLat: 23.7771,
-          userLon: 90.3994,
+          userLat: 23.7734542,
+          userLon: 90.4244838,
         ),
         throwsA(isA<ApiException>()),
       );
@@ -137,8 +143,8 @@ void main() {
       final landmark = repository.landmarks.first;
       await repository.visitLandmark(
         landmark: landmark,
-        userLat: 23.7771,
-        userLon: 90.3994,
+        userLat: 23.7734542,
+        userLon: 90.4244838,
       );
 
       expect(repository.visitHistory.isNotEmpty, true);

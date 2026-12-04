@@ -15,8 +15,8 @@ class MapScreen extends StatelessWidget {
   const MapScreen({super.key, required this.repository});
 
   Future<void> _handleVisit(BuildContext context, Landmark landmark) async {
-    double userLat = 23.7771;
-    double userLon = 90.3994;
+    double userLat = 23.7734542;
+    double userLon = 90.4244838;
 
     try {
       Position? pos;

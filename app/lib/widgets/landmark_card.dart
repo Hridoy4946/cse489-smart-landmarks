@@ -33,13 +33,13 @@ class LandmarkCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scoreColor = _getScoreColor(landmark.score);
 
-    // Glassmorphism Container Card
+    // Premium Dark Glassmorphism Container Card
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E293B).withValues(alpha: 0.85),
+        color: const Color(0xFF1E293B).withValues(alpha: 0.88),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12), width: 1.2),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08), width: 1.2),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.35),
@@ -51,11 +51,11 @@ class LandmarkCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        onDoubleTap: onVisit, // Gesture: Double-tap anywhere on card for quick-visit!
+        onDoubleTap: onVisit, // Double-tap card for quick-visit
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Image with Gradient Overlay & Score Pill
+            // Image Header with Dual Gradients & Glassmorphism Badges
             Stack(
               children: [
                 AspectRatio(
@@ -90,29 +90,36 @@ class LandmarkCard extends StatelessWidget {
                         ),
                 ),
 
-                // Top Gradient overlay
+                // Top & Bottom Gradient overlays for readability
                 Positioned.fill(
                   child: Container(
                     decoration: const BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
-                        end: Alignment.center,
-                        colors: [Colors.black54, Colors.transparent],
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.black45,
+                          Colors.transparent,
+                          Colors.transparent,
+                          Colors.black87,
+                        ],
+                        stops: [0.0, 0.3, 0.6, 1.0],
                       ),
                     ),
                   ),
                 ),
 
-                // Score Badge overlay with glassmorphism
+                // Score Badge overlay
                 Positioned(
                   top: 12,
                   right: 12,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
-                      color: scoreColor.withValues(alpha: 0.9),
+                      color: scoreColor.withValues(alpha: 0.92),
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                      boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 6)],
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -125,6 +132,7 @@ class LandmarkCard extends StatelessWidget {
                             color: Colors.white,
                             fontWeight: FontWeight.bold,
                             fontSize: 12,
+                            fontFeatures: [FontFeature.tabularFigures()],
                           ),
                         ),
                       ],
@@ -132,7 +140,7 @@ class LandmarkCard extends StatelessWidget {
                   ),
                 ),
 
-                // Distance Pill on bottom left of image
+                // GPS Location Pill on bottom left of image
                 Positioned(
                   bottom: 12,
                   left: 12,
@@ -141,7 +149,7 @@ class LandmarkCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: Colors.black.withValues(alpha: 0.75),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -154,6 +162,7 @@ class LandmarkCard extends StatelessWidget {
                             color: Colors.white70,
                             fontSize: 11,
                             fontWeight: FontWeight.w500,
+                            fontFeatures: [FontFeature.tabularFigures()],
                           ),
                         ),
                       ],
@@ -163,7 +172,7 @@ class LandmarkCard extends StatelessWidget {
               ],
             ),
 
-            // Text Details & Actions
+            // Text Details & Metrics
             Padding(
               padding: const EdgeInsets.all(16.0),
               child: Column(
@@ -183,10 +192,9 @@ class LandmarkCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      // Gesture Hint Icon
                       Tooltip(
                         message: 'Double-tap card to quick-visit',
-                        child: Icon(Icons.touch_app_outlined, size: 16, color: Colors.white.withValues(alpha: 0.4)),
+                        child: Icon(Icons.touch_app_outlined, size: 16, color: Colors.white.withValues(alpha: 0.35)),
                       ),
                     ],
                   ),
@@ -196,11 +204,11 @@ class LandmarkCard extends StatelessWidget {
                   Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
                           color: const Color(0xFF0F172A).withValues(alpha: 0.8),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFF334155)),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
                         ),
                         child: Row(
                           children: [
@@ -212,6 +220,7 @@ class LandmarkCard extends StatelessWidget {
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: Color(0xFFCBD5E1),
+                                fontFeatures: [FontFeature.tabularFigures()],
                               ),
                             ),
                           ],
@@ -219,11 +228,11 @@ class LandmarkCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
                           color: const Color(0xFF0F172A).withValues(alpha: 0.8),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFF334155)),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
                         ),
                         child: Row(
                           children: [
@@ -235,6 +244,7 @@ class LandmarkCard extends StatelessWidget {
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: Color(0xFFCBD5E1),
+                                fontFeatures: [FontFeature.tabularFigures()],
                               ),
                             ),
                           ],
@@ -250,7 +260,7 @@ class LandmarkCard extends StatelessWidget {
                     children: [
                       IconButton(
                         onPressed: onDelete,
-                        tooltip: 'Delete Landmark',
+                        tooltip: 'Soft Delete Landmark',
                         icon: const Icon(Icons.delete_outline, color: Color(0xFFEF4444)),
                       ),
                       const SizedBox(width: 8),

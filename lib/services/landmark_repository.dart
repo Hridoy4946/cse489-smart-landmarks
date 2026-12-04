@@ -30,6 +30,7 @@ class LandmarkRepository extends ChangeNotifier {
   bool _isOffline = false;
   bool _isLoading = false;
   String? _errorMessage;
+  DateTime? _lastSyncedAt;
 
   List<Landmark> _landmarks = [];
   final List<VisitRecord> _visitHistory = [];
@@ -47,6 +48,7 @@ class LandmarkRepository extends ChangeNotifier {
   bool get isOffline => _isOffline;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
+  DateTime? get lastSyncedAt => _lastSyncedAt;
 
   List<Landmark> get landmarks =>
       _landmarks.where((l) {
@@ -98,6 +100,7 @@ class LandmarkRepository extends ChangeNotifier {
   void setApiKey(String key) {
     _cancelAllPollingTimers();
     _apiKey = key;
+    _lastSyncedAt = null; // Clear sync timestamp on API key change until new fetch succeeds
     _errorMessage = null;
     _saveToPreferences();
     notifyListeners();
@@ -218,6 +221,11 @@ class LandmarkRepository extends ChangeNotifier {
       _apiKey = prefs.getString('api_key') ?? _apiKey;
       _isOffline = prefs.getBool('is_offline') ?? false;
 
+      final syncedStr = prefs.getString('last_synced_at');
+      if (syncedStr != null && syncedStr.isNotEmpty) {
+        _lastSyncedAt = DateTime.tryParse(syncedStr);
+      }
+
       final landmarksJsonStr = prefs.getString('cached_landmarks');
       if (landmarksJsonStr != null && landmarksJsonStr.isNotEmpty) {
         final List decodedList = jsonDecode(landmarksJsonStr);
@@ -255,6 +263,12 @@ class LandmarkRepository extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('api_key', _apiKey);
       await prefs.setBool('is_offline', _isOffline);
+
+      if (_lastSyncedAt != null) {
+        await prefs.setString('last_synced_at', _lastSyncedAt!.toIso8601String());
+      } else {
+        await prefs.remove('last_synced_at');
+      }
 
       final landmarksJson = jsonEncode(_landmarks.map((l) => l.toJson()).toList());
       await prefs.setString('cached_landmarks', landmarksJson);
@@ -296,17 +310,17 @@ class LandmarkRepository extends ChangeNotifier {
             } else if (seedScores.containsKey(remote.id)) {
               scoreToUse = seedScores[remote.id]!;
             } else {
-              scoreToUse = 50.0; // Default for new user-created landmarks
+              scoreToUse = 50.0;
             }
           }
           return remote.copyWith(score: scoreToUse);
         }).toList();
 
-        _saveToPreferences();
+        _lastSyncedAt = DateTime.now();
+        await _saveToPreferences();
       }
       _errorMessage = null;
     } catch (_) {
-      // Suppress network / key error banner automatically, seamless fallback to local cache
       _errorMessage = null;
     } finally {
       _isLoading = false;
@@ -383,7 +397,6 @@ class LandmarkRepository extends ChangeNotifier {
         return record;
       }
     } catch (_) {
-      // Seamless automatic fallback to local async job worker
       record = record.copyWith(jobId: activeJobId, status: 'pending');
       final index = _visitHistory.indexWhere((r) => r.id == recordId);
       if (index != -1) {

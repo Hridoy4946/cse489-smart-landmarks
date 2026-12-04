@@ -22,8 +22,8 @@ class LandmarkDetailScreen extends StatelessWidget {
   }
 
   void _handleVisit(BuildContext context) async {
-    const userLat = 23.7771;
-    const userLon = 90.3994;
+    const userLat = 23.7734542;
+    const userLon = 90.4244838;
 
     try {
       final record = await repository.visitLandmark(
@@ -49,7 +49,7 @@ class LandmarkDetailScreen extends StatelessWidget {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                'Visit request submitted for "${landmark.title}" (Job ID: ${record.jobId ?? "Pending"}).',
+                'Visit submitted for "${landmark.title}" (Job ID: ${record.jobId ?? "Pending"}).',
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
               ),
               backgroundColor: const Color(0xFF1E293B),
@@ -95,164 +95,147 @@ class LandmarkDetailScreen extends StatelessWidget {
     }
   }
 
+  String _formatDistance(double meters) {
+    if (meters >= 1000) {
+      return '${(meters / 1000).toStringAsFixed(2)} km';
+    }
+    return '${meters.toStringAsFixed(2)} meters';
+  }
+
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: repository,
-      builder: (context, _) {
-        final currentLandmark = repository.landmarks.firstWhere(
-          (l) => l.id == landmark.id,
-          orElse: () => landmark,
-        );
+    final scoreColor = _getScoreColor(landmark.score);
 
-        final scoreColor = _getScoreColor(currentLandmark.score);
-
-        return Scaffold(
-          appBar: AppBar(
-            title: Text(currentLandmark.title),
-          ),
-          body: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Header Image
-                SizedBox(
-                  height: 250,
-                  width: double.infinity,
-                  child: currentLandmark.fullImageUrl.isNotEmpty
-                      ? CachedNetworkImage(
-                          imageUrl: currentLandmark.fullImageUrl,
-                          fit: BoxFit.cover,
-                          memCacheWidth: 800,
-                          errorWidget: (context, error, stackTrace) => Container(
-                            color: Colors.grey.shade300,
-                            child: const Icon(Icons.landscape, size: 64, color: Colors.grey),
-                          ),
-                        )
-                      : Container(
-                          color: Colors.grey.shade300,
-                          child: const Icon(Icons.landscape, size: 64, color: Colors.grey),
-                        ),
-                ),
-
-                Padding(
-                  padding: const EdgeInsets.all(20.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Title & Score
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              currentLandmark.title,
-                              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: scoreColor,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              'Score: ${currentLandmark.score.toStringAsFixed(1)}',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
+    return Scaffold(
+      backgroundColor: const Color(0xFF0F172A),
+      appBar: AppBar(
+        title: Text(landmark.title),
+        backgroundColor: const Color(0xFF1E293B),
+      ),
+      body: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Landmark Image Header
+            Container(
+              height: 260,
+              color: const Color(0xFF1E293B),
+              child: landmark.fullImageUrl.isNotEmpty
+                  ? CachedNetworkImage(
+                      imageUrl: landmark.fullImageUrl,
+                      fit: BoxFit.cover,
+                      placeholder: (context, url) => const Center(
+                        child: CircularProgressIndicator(color: Color(0xFF10B981)),
                       ),
-                      const SizedBox(height: 16),
-
-                      // Location Details
-                      Card(
-                        elevation: 0,
-                        color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16.0),
-                          child: Column(
-                            children: [
-                              _buildDetailRow(
-                                Icons.location_on,
-                                'Latitude',
-                                currentLandmark.lat.toStringAsFixed(6),
-                              ),
-                              const Divider(),
-                              _buildDetailRow(
-                                Icons.my_location,
-                                'Longitude',
-                                currentLandmark.lon.toStringAsFixed(6),
-                              ),
-                              const Divider(),
-                              _buildDetailRow(
-                                Icons.directions_walk,
-                                'Total Visits',
-                                '${currentLandmark.visitCount} visits',
-                              ),
-                              const Divider(),
-                              _buildDetailRow(
-                                Icons.straighten,
-                                'Avg Distance',
-                                '${currentLandmark.avgDistance.toStringAsFixed(2)} meters',
-                              ),
-                            ],
-                          ),
-                        ),
+                      errorWidget: (context, url, error) => const Center(
+                        child: Icon(Icons.landscape, size: 64, color: Colors.grey),
                       ),
-
-                      const SizedBox(height: 24),
-
-                      // Visit Action Button
-                      SizedBox(
-                        width: double.infinity,
-                        height: 50,
-                        child: ElevatedButton.icon(
-                          onPressed: () => _handleVisit(context),
-                          icon: const Icon(Icons.place),
-                          label: const Text(
-                            'Visit Landmark Now',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Theme.of(context).colorScheme.primary,
-                            foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                    )
+                  : const Center(
+                      child: Icon(Icons.landscape, size: 64, color: Colors.grey),
+                    ),
             ),
-          ),
-        );
-      },
+
+            // Content Panel
+            Padding(
+              padding: const EdgeInsets.all(20.0),
+              child: Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1E293B),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFF334155)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            landmark.title,
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: scoreColor,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            'Score: ${landmark.score.toStringAsFixed(1)}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+
+                    // Details Info Rows
+                    _buildInfoRow(Icons.location_on, 'Latitude', landmark.lat.toStringAsFixed(6)),
+                    const Divider(color: Color(0xFF334155), height: 24),
+                    _buildInfoRow(Icons.my_location, 'Longitude', landmark.lon.toStringAsFixed(6)),
+                    const Divider(color: Color(0xFF334155), height: 24),
+                    _buildInfoRow(Icons.directions_walk, 'Total Visits', '${landmark.visitCount} visits'),
+                    const Divider(color: Color(0xFF334155), height: 24),
+                    _buildInfoRow(Icons.straighten, 'Avg Distance', _formatDistance(landmark.avgDistance)),
+
+                    const SizedBox(height: 32),
+
+                    // Visit Landmark Button
+                    SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: ElevatedButton.icon(
+                        onPressed: () => _handleVisit(context),
+                        icon: const Icon(Icons.place),
+                        label: const Text(
+                          'Visit Landmark Now',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF10B981),
+                          foregroundColor: const Color(0xFF0F172A),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
-  Widget _buildDetailRow(IconData icon, String label, String value) {
+  Widget _buildInfoRow(IconData icon, String label, String value) {
     return Row(
       children: [
-        Icon(icon, size: 20, color: const Color(0xFF10B981)),
+        Icon(icon, color: const Color(0xFF10B981), size: 20),
         const SizedBox(width: 12),
         Text(
           label,
-          style: const TextStyle(fontWeight: FontWeight.w500),
+          style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14, fontWeight: FontWeight.w500),
         ),
         const Spacer(),
         Text(
           value,
-          style: const TextStyle(fontWeight: FontWeight.bold),
+          style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
         ),
       ],
     );

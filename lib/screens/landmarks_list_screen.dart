@@ -1,5 +1,7 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:intl/intl.dart';
 import '../models/landmark.dart';
 import '../services/api_service.dart';
 import '../services/landmark_repository.dart';
@@ -9,8 +11,8 @@ import '../widgets/landmark_card.dart';
 import '../widgets/loading_indicator.dart';
 import 'landmark_detail_screen.dart';
 
-enum SortOption { scoreDesc, scoreAsc, titleAsc, visitsDesc }
-enum ScoreFilterOption { all, topRated, medium, low }
+enum SortOption { nearestFirst, scoreDesc, scoreAsc, titleAsc, visitsDesc }
+enum ScoreFilterOption { all, nearby, topRated, medium, low }
 
 class LandmarksListScreen extends StatefulWidget {
   final LandmarkRepository repository;
@@ -27,24 +29,123 @@ class _LandmarksListScreenState extends State<LandmarksListScreen> with Automati
 
   String _searchQuery = '';
   ScoreFilterOption _filterOption = ScoreFilterOption.all;
-  final SortOption _sortOption = SortOption.scoreDesc;
+  SortOption _sortOption = SortOption.scoreDesc;
+  Position? _userPosition;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchUserPosition(showFeedback: false);
+  }
+
+  Future<void> _fetchUserPosition({bool showFeedback = false}) async {
+    try {
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        if (showFeedback && mounted) {
+          ScaffoldMessenger.of(context).clearSnackBars();
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Location services are disabled. Enable GPS for proximity features.', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+              backgroundColor: Color(0xFF991B1B),
+              duration: Duration(seconds: 4),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+        return;
+      }
+
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied) {
+          if (showFeedback && mounted) {
+            ScaffoldMessenger.of(context).clearSnackBars();
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Location permission denied.', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                backgroundColor: Color(0xFF991B1B),
+                duration: Duration(seconds: 4),
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          }
+          return;
+        }
+      }
+
+      if (permission == LocationPermission.deniedForever) {
+        if (showFeedback && mounted) {
+          ScaffoldMessenger.of(context).clearSnackBars();
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Location permission is permanently denied.', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+              backgroundColor: Color(0xFF991B1B),
+              duration: Duration(seconds: 4),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+        return;
+      }
+
+      Position pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 3)),
+      );
+      if (mounted) {
+        setState(() {
+          _userPosition = pos;
+        });
+        if (showFeedback) {
+          ScaffoldMessenger.of(context).clearSnackBars();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('GPS Position updated: ${pos.latitude.toStringAsFixed(4)}, ${pos.longitude.toStringAsFixed(4)}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+              backgroundColor: const Color(0xFF1E293B),
+              duration: const Duration(seconds: 3),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (showFeedback && mounted) {
+        ScaffoldMessenger.of(context).clearSnackBars();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Location error: ${e.toString()}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+            backgroundColor: const Color(0xFF991B1B),
+            duration: const Duration(seconds: 4),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
+  double _getDistanceFromUser(Landmark lm) {
+    final uLat = _userPosition?.latitude ?? 23.7734542;
+    final uLon = _userPosition?.longitude ?? 90.4244838;
+
+    const p = 0.017453292519943295;
+    final a = 0.5 - cos((lm.lat - uLat) * p) / 2 +
+        cos(uLat * p) * cos(lm.lat * p) * (1 - cos((lm.lon - uLon) * p)) / 2;
+    return 12742000 * asin(sqrt(a)); // Distance in meters
+  }
+
+  String _formatTimeAgo(DateTime? dt) {
+    if (dt == null) return 'Not synced yet';
+    final diff = DateTime.now().difference(dt);
+    if (diff.inSeconds < 60) return 'Just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    return DateFormat('MMM d, h:mm a').format(dt);
+  }
 
   Future<void> _handleVisit(Landmark landmark) async {
-    double userLat = 23.7771;
-    double userLon = 90.3994;
-
-    try {
-      Position? pos;
-      try {
-        pos = await Geolocator.getCurrentPosition(
-          locationSettings: LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 2)),
-        );
-      } catch (_) {}
-      if (pos != null) {
-        userLat = pos.latitude;
-        userLon = pos.longitude;
-      }
-    } catch (_) {}
+    double userLat = _userPosition?.latitude ?? 23.7734542;
+    double userLon = _userPosition?.longitude ?? 90.4244838;
 
     try {
       final record = await widget.repository.visitLandmark(
@@ -292,6 +393,9 @@ class _LandmarksListScreenState extends State<LandmarksListScreen> with Automati
       final matchesSearch = lm.title.toLowerCase().contains(_searchQuery.toLowerCase());
       bool matchesScore = true;
       switch (_filterOption) {
+        case ScoreFilterOption.nearby:
+          matchesScore = _getDistanceFromUser(lm) <= 100000; // Within 100 km
+          break;
         case ScoreFilterOption.topRated:
           matchesScore = lm.score > 80;
           break;
@@ -309,6 +413,9 @@ class _LandmarksListScreenState extends State<LandmarksListScreen> with Automati
     }).toList();
 
     switch (_sortOption) {
+      case SortOption.nearestFirst:
+        list.sort((a, b) => _getDistanceFromUser(a).compareTo(_getDistanceFromUser(b)));
+        break;
       case SortOption.scoreDesc:
         list.sort((a, b) => b.score.compareTo(a.score));
         break;
@@ -330,6 +437,8 @@ class _LandmarksListScreenState extends State<LandmarksListScreen> with Automati
   Widget build(BuildContext context) {
     super.build(context);
 
+    final isNonDefaultActive = _filterOption != ScoreFilterOption.all || _sortOption != SortOption.scoreDesc;
+
     return ListenableBuilder(
       listenable: widget.repository,
       builder: (context, _) {
@@ -339,6 +448,7 @@ class _LandmarksListScreenState extends State<LandmarksListScreen> with Automati
 
         final allLandmarks = widget.repository.landmarks;
         final allCount = allLandmarks.length;
+        final nearbyCount = allLandmarks.where((l) => _getDistanceFromUser(l) <= 100000).length;
         final topCount = allLandmarks.where((l) => l.score > 80).length;
         final medCount = allLandmarks.where((l) => l.score > 40 && l.score <= 80).length;
         final lowCount = allLandmarks.where((l) => l.score <= 40).length;
@@ -348,13 +458,58 @@ class _LandmarksListScreenState extends State<LandmarksListScreen> with Automati
 
         return Column(
           children: [
+            // Cache & Sync Status Banner
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              decoration: BoxDecoration(
+                color: widget.repository.isOffline
+                    ? Colors.amber.shade900.withValues(alpha: 0.3)
+                    : const Color(0xFF0F172A),
+                border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    widget.repository.isOffline ? Icons.cloud_off : Icons.cached,
+                    size: 14,
+                    color: widget.repository.isOffline ? Colors.amber : const Color(0xFF10B981),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    widget.repository.isOffline
+                        ? 'Offline Cache Active'
+                        : 'Synced ${_formatTimeAgo(widget.repository.lastSyncedAt)}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: widget.repository.isOffline ? Colors.amber : const Color(0xFF94A3B8),
+                    ),
+                  ),
+                  const Spacer(),
+                  TextButton.icon(
+                    onPressed: () => widget.repository.fetchLandmarks(),
+                    icon: const Icon(Icons.refresh, size: 12, color: Color(0xFF10B981)),
+                    label: const Text(
+                      'Refresh',
+                      style: TextStyle(fontSize: 11, color: Color(0xFF10B981), fontWeight: FontWeight.bold),
+                    ),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
             // Filter & Search Controls Header
             Container(
               padding: const EdgeInsets.all(16),
               color: const Color(0xFF1E293B),
               child: Column(
                 children: [
-                  // Search Bar & Soft Delete Button (No floating menu button)
+                  // Search Bar & Filter/Sort Dropdown Button Row
                   Row(
                     children: [
                       Expanded(
@@ -393,6 +548,160 @@ class _LandmarksListScreenState extends State<LandmarksListScreen> with Automati
                           },
                         ),
                       ),
+                      const SizedBox(width: 8),
+
+                      // Glassmorphic Filter & Sort Dropdown Button
+                      Container(
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0F172A),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: isNonDefaultActive ? const Color(0xFF10B981) : const Color(0xFF334155),
+                          ),
+                        ),
+                        child: PopupMenuButton<dynamic>(
+                          tooltip: 'Filter & Sort Options',
+                          color: const Color(0xFF1E293B),
+                          icon: Badge(
+                            isLabelVisible: isNonDefaultActive,
+                            smallSize: 8,
+                            backgroundColor: const Color(0xFF10B981),
+                            child: Icon(
+                              Icons.tune,
+                              color: isNonDefaultActive ? const Color(0xFF10B981) : const Color(0xFF94A3B8),
+                            ),
+                          ),
+                          onSelected: (value) {
+                            if (value is ScoreFilterOption) {
+                              setState(() {
+                                _filterOption = value;
+                              });
+                              if (value == ScoreFilterOption.nearby && _userPosition == null) {
+                                _fetchUserPosition(showFeedback: true);
+                              }
+                            } else if (value is SortOption) {
+                              setState(() {
+                                _sortOption = value;
+                              });
+                              if (value == SortOption.nearestFirst && _userPosition == null) {
+                                _fetchUserPosition(showFeedback: true);
+                              }
+                            }
+                          },
+                          itemBuilder: (context) => [
+                            const PopupMenuItem<dynamic>(
+                              enabled: false,
+                              child: Text('PROXIMITY & SCORE FILTER', style: TextStyle(color: Color(0xFF10B981), fontSize: 11, fontWeight: FontWeight.bold)),
+                            ),
+                            PopupMenuItem<dynamic>(
+                              value: ScoreFilterOption.all,
+                              child: Row(
+                                children: [
+                                  Icon(_filterOption == ScoreFilterOption.all ? Icons.radio_button_checked : Icons.radio_button_unchecked, size: 16, color: const Color(0xFF10B981)),
+                                  const SizedBox(width: 8),
+                                  const Text('All Scores', style: TextStyle(color: Colors.white, fontSize: 13)),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem<dynamic>(
+                              value: ScoreFilterOption.nearby,
+                              child: Row(
+                                children: [
+                                  Icon(_filterOption == ScoreFilterOption.nearby ? Icons.radio_button_checked : Icons.radio_button_unchecked, size: 16, color: const Color(0xFF10B981)),
+                                  const SizedBox(width: 8),
+                                  const Text('Nearby (< 100 km)', style: TextStyle(color: Colors.white, fontSize: 13)),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem<dynamic>(
+                              value: ScoreFilterOption.topRated,
+                              child: Row(
+                                children: [
+                                  Icon(_filterOption == ScoreFilterOption.topRated ? Icons.radio_button_checked : Icons.radio_button_unchecked, size: 16, color: const Color(0xFF10B981)),
+                                  const SizedBox(width: 8),
+                                  const Text('Top Rated (> 80)', style: TextStyle(color: Colors.white, fontSize: 13)),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem<dynamic>(
+                              value: ScoreFilterOption.medium,
+                              child: Row(
+                                children: [
+                                  Icon(_filterOption == ScoreFilterOption.medium ? Icons.radio_button_checked : Icons.radio_button_unchecked, size: 16, color: const Color(0xFF10B981)),
+                                  const SizedBox(width: 8),
+                                  const Text('Medium (41 - 80)', style: TextStyle(color: Colors.white, fontSize: 13)),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem<dynamic>(
+                              value: ScoreFilterOption.low,
+                              child: Row(
+                                children: [
+                                  Icon(_filterOption == ScoreFilterOption.low ? Icons.radio_button_checked : Icons.radio_button_unchecked, size: 16, color: const Color(0xFF10B981)),
+                                  const SizedBox(width: 8),
+                                  const Text('Low (<= 40)', style: TextStyle(color: Colors.white, fontSize: 13)),
+                                ],
+                              ),
+                            ),
+                            const PopupMenuDivider(height: 16),
+                            const PopupMenuItem<dynamic>(
+                              enabled: false,
+                              child: Text('SORT BY', style: TextStyle(color: Color(0xFF10B981), fontSize: 11, fontWeight: FontWeight.bold)),
+                            ),
+                            PopupMenuItem<dynamic>(
+                              value: SortOption.nearestFirst,
+                              child: Row(
+                                children: [
+                                  Icon(_sortOption == SortOption.nearestFirst ? Icons.radio_button_checked : Icons.radio_button_unchecked, size: 16, color: const Color(0xFF10B981)),
+                                  const SizedBox(width: 8),
+                                  const Text('Nearest First (Proximity)', style: TextStyle(color: Colors.white, fontSize: 13)),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem<dynamic>(
+                              value: SortOption.scoreDesc,
+                              child: Row(
+                                children: [
+                                  Icon(_sortOption == SortOption.scoreDesc ? Icons.radio_button_checked : Icons.radio_button_unchecked, size: 16, color: const Color(0xFF10B981)),
+                                  const SizedBox(width: 8),
+                                  const Text('Score: High to Low', style: TextStyle(color: Colors.white, fontSize: 13)),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem<dynamic>(
+                              value: SortOption.scoreAsc,
+                              child: Row(
+                                children: [
+                                  Icon(_sortOption == SortOption.scoreAsc ? Icons.radio_button_checked : Icons.radio_button_unchecked, size: 16, color: const Color(0xFF10B981)),
+                                  const SizedBox(width: 8),
+                                  const Text('Score: Low to High', style: TextStyle(color: Colors.white, fontSize: 13)),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem<dynamic>(
+                              value: SortOption.visitsDesc,
+                              child: Row(
+                                children: [
+                                  Icon(_sortOption == SortOption.visitsDesc ? Icons.radio_button_checked : Icons.radio_button_unchecked, size: 16, color: const Color(0xFF10B981)),
+                                  const SizedBox(width: 8),
+                                  const Text('Most Visited', style: TextStyle(color: Colors.white, fontSize: 13)),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem<dynamic>(
+                              value: SortOption.titleAsc,
+                              child: Row(
+                                children: [
+                                  Icon(_sortOption == SortOption.titleAsc ? Icons.radio_button_checked : Icons.radio_button_unchecked, size: 16, color: const Color(0xFF10B981)),
+                                  const SizedBox(width: 8),
+                                  const Text('Title: A-Z', style: TextStyle(color: Colors.white, fontSize: 13)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
                       if (softDeletedCount > 0) ...[
                         const SizedBox(width: 8),
                         Badge(
@@ -408,12 +717,14 @@ class _LandmarksListScreenState extends State<LandmarksListScreen> with Automati
                   ),
                   const SizedBox(height: 12),
 
-                  // Filter Chips
+                  // Filter Chips Row
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
                         _buildFilterChip('All ($allCount)', ScoreFilterOption.all),
+                        const SizedBox(width: 8),
+                        _buildFilterChip('Nearby ($nearbyCount)', ScoreFilterOption.nearby),
                         const SizedBox(width: 8),
                         _buildFilterChip('Top Rated ($topCount)', ScoreFilterOption.topRated),
                         const SizedBox(width: 8),
@@ -440,6 +751,7 @@ class _LandmarksListScreenState extends State<LandmarksListScreen> with Automati
                         setState(() {
                           _searchQuery = '';
                           _filterOption = ScoreFilterOption.all;
+                          _sortOption = SortOption.scoreDesc;
                         });
                       },
                     )
@@ -502,6 +814,9 @@ class _LandmarksListScreenState extends State<LandmarksListScreen> with Automati
         setState(() {
           _filterOption = option;
         });
+        if (option == ScoreFilterOption.nearby && _userPosition == null) {
+          _fetchUserPosition(showFeedback: true);
+        }
       },
     );
   }

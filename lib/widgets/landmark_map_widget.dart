@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import '../models/landmark.dart';
 
@@ -25,12 +26,117 @@ class _LandmarkMapWidgetState extends State<LandmarkMapWidget> {
   final MapController _mapController = MapController();
 
   Landmark? _selectedLandmark;
+  LatLng? _currentUserLocation;
   bool _isLegendExpanded = false;
+  bool _isFetchingGps = false;
 
   Color _getMarkerColor(double score) {
     if (score > 80) return const Color(0xFF10B981);
     if (score > 40) return const Color(0xFFF59E0B);
     return const Color(0xFFEF4444);
+  }
+
+  Future<void> _fetchAndLocateUser() async {
+    setState(() {
+      _isFetchingGps = true;
+    });
+
+    try {
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).clearSnackBars();
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Location services are disabled. Enable GPS to locate.', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+              backgroundColor: Color(0xFF991B1B),
+              duration: Duration(seconds: 4),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+        return;
+      }
+
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).clearSnackBars();
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Location permission denied.', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                backgroundColor: Color(0xFF991B1B),
+                duration: Duration(seconds: 4),
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          }
+          return;
+        }
+      }
+
+      if (permission == LocationPermission.deniedForever) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).clearSnackBars();
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Location permission is permanently denied.', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+              backgroundColor: Color(0xFF991B1B),
+              duration: Duration(seconds: 4),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+        return;
+      }
+
+      Position position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 5)),
+      );
+
+      final userLatLng = LatLng(position.latitude, position.longitude);
+
+      setState(() {
+        _currentUserLocation = userLatLng;
+      });
+
+      _mapController.move(userLatLng, 13.5);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).clearSnackBars();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Current GPS Location: ${position.latitude.toStringAsFixed(4)}, ${position.longitude.toStringAsFixed(4)}',
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+            ),
+            backgroundColor: const Color(0xFF1E293B),
+            duration: const Duration(seconds: 4),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).clearSnackBars();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('GPS locate error: ${e.toString()}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+            backgroundColor: const Color(0xFF991B1B),
+            duration: const Duration(seconds: 4),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isFetchingGps = false;
+        });
+      }
+    }
   }
 
   @override
@@ -52,72 +158,146 @@ class _LandmarkMapWidgetState extends State<LandmarkMapWidget> {
               userAgentPackageName: 'com.example.midterm',
             ),
             MarkerLayer(
-              markers: widget.landmarks.map((lm) {
-                final isSelected = _selectedLandmark?.id == lm.id;
-                final color = _getMarkerColor(lm.score);
+              markers: [
+                // Landmark Markers
+                ...widget.landmarks.map((lm) {
+                  final isSelected = _selectedLandmark?.id == lm.id;
+                  final color = _getMarkerColor(lm.score);
 
-                return Marker(
-                  point: LatLng(lm.lat, lm.lon),
-                  width: isSelected ? 52 : 40,
-                  height: isSelected ? 52 : 40,
-                  child: GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        _selectedLandmark = lm;
-                      });
-                    },
-                    child: Tooltip(
-                      message: '${lm.title}\nScore: ${lm.score.toStringAsFixed(1)}',
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Icon(
-                            Icons.location_on,
-                            size: isSelected ? 50 : 38,
-                            color: color,
-                          ),
-                          Positioned(
-                            top: isSelected ? 10 : 8,
-                            child: Container(
-                              width: 14,
-                              height: 14,
-                              decoration: const BoxDecoration(
-                                color: Colors.white,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Center(
-                                child: Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: BoxDecoration(
-                                    color: color,
-                                    shape: BoxShape.circle,
+                  return Marker(
+                    point: LatLng(lm.lat, lm.lon),
+                    width: isSelected ? 52 : 40,
+                    height: isSelected ? 52 : 40,
+                    child: GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _selectedLandmark = lm;
+                        });
+                      },
+                      child: Tooltip(
+                        message: '${lm.title}\nScore: ${lm.score.toStringAsFixed(1)}',
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Icon(
+                              Icons.location_on,
+                              size: isSelected ? 50 : 38,
+                              color: color,
+                            ),
+                            Positioned(
+                              top: isSelected ? 10 : 8,
+                              child: Container(
+                                width: 14,
+                                height: 14,
+                                decoration: const BoxDecoration(
+                                  color: Colors.white,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Center(
+                                  child: Container(
+                                    width: 8,
+                                    height: 8,
+                                    decoration: BoxDecoration(
+                                      color: color,
+                                      shape: BoxShape.circle,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+
+                // User Current Location Marker (Distinct Cyan Marker with Pulsing Halo)
+                if (_currentUserLocation != null)
+                  Marker(
+                    point: _currentUserLocation!,
+                    width: 50,
+                    height: 50,
+                    child: GestureDetector(
+                      onTap: () {
+                        _mapController.move(_currentUserLocation!, 13.5);
+                        ScaffoldMessenger.of(context).clearSnackBars();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Re-centered on Your Current GPS Position (${_currentUserLocation!.latitude.toStringAsFixed(4)}, ${_currentUserLocation!.longitude.toStringAsFixed(4)})',
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                            ),
+                            backgroundColor: const Color(0xFF1E293B),
+                            duration: const Duration(seconds: 3),
+                            behavior: SnackBarBehavior.floating,
                           ),
-                        ],
+                        );
+                      },
+                      child: Tooltip(
+                        message: 'Your Current Location\n(${_currentUserLocation!.latitude.toStringAsFixed(4)}, ${_currentUserLocation!.longitude.toStringAsFixed(4)})',
+                        child: Container(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: const Color(0xFF06B6D4).withValues(alpha: 0.25),
+                            border: Border.all(color: const Color(0xFF06B6D4), width: 2.5),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF06B6D4).withValues(alpha: 0.4),
+                                blurRadius: 10,
+                                spreadRadius: 2,
+                              ),
+                            ],
+                          ),
+                          child: const Center(
+                            child: Icon(
+                              Icons.person_pin_circle,
+                              color: Color(0xFF06B6D4),
+                              size: 38,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                );
-              }).toList(),
+              ],
             ),
           ],
         ),
 
-        // Recenter Bangladesh Floating Button (Top Left)
+        // Floating Action Buttons (Top Left)
         Positioned(
           top: 16,
           left: 16,
-          child: FloatingActionButton.small(
-            heroTag: 'recenter_btn',
-            backgroundColor: const Color(0xFF1E293B),
-            foregroundColor: const Color(0xFF10B981),
-            tooltip: 'Re-center Bangladesh',
-            child: const Icon(Icons.my_location, size: 20),
-            onPressed: () => _mapController.move(bangladeshCenter, 7.2),
+          child: Column(
+            children: [
+              // Recenter Bangladesh Button
+              FloatingActionButton.small(
+                heroTag: 'recenter_btn',
+                backgroundColor: const Color(0xFF1E293B),
+                foregroundColor: const Color(0xFF10B981),
+                tooltip: 'Re-center Bangladesh',
+                onPressed: () => _mapController.move(bangladeshCenter, 7.2),
+                child: const Icon(Icons.map, size: 20),
+              ),
+              const SizedBox(height: 8),
+
+              // Current GPS Location Button
+              FloatingActionButton.small(
+                heroTag: 'current_gps_btn',
+                backgroundColor: const Color(0xFF1E293B),
+                foregroundColor: const Color(0xFF06B6D4),
+                tooltip: 'Locate My Current Position',
+                onPressed: _isFetchingGps ? null : _fetchAndLocateUser,
+                child: _isFetchingGps
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF06B6D4)),
+                      )
+                    : const Icon(Icons.my_location, size: 20),
+              ),
+            ],
           ),
         ),
 
