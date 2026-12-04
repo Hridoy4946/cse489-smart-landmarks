@@ -51,14 +51,7 @@ class LandmarkRepository extends ChangeNotifier {
   DateTime? get lastSyncedAt => _lastSyncedAt;
 
   List<Landmark> get landmarks =>
-      _landmarks.where((l) {
-        if (!l.isActive) return false;
-        final t = l.title.toLowerCase();
-        if (t.contains('test') || t.contains('curl') || t.contains('badda') || t.contains('dummy')) {
-          return false;
-        }
-        return true;
-      }).toList();
+      _landmarks.where((l) => l.isActive).toList();
 
   List<Landmark> get allLandmarksIncludingDeleted => List.unmodifiable(_landmarks);
 
@@ -412,6 +405,22 @@ class LandmarkRepository extends ChangeNotifier {
     return record;
   }
 
+  void _updateLandmarkStats(int landmarkId, double distance) {
+    final lmIndex = _landmarks.indexWhere((l) => l.id == landmarkId);
+    if (lmIndex != -1) {
+      final lm = _landmarks[lmIndex];
+      final newVisitCount = lm.visitCount + 1;
+      final newAvgDist = lm.avgDistance == 0
+          ? distance
+          : (lm.avgDistance * lm.visitCount + distance) / newVisitCount;
+
+      _landmarks[lmIndex] = lm.copyWith(
+        visitCount: newVisitCount,
+        avgDistance: newAvgDist,
+      );
+    }
+  }
+
   void _resolvePendingJobInForeground(String recordId, int jobId, int landmarkId, double userLat, double userLon) async {
     for (int attempt = 0; attempt < 10; attempt++) {
       await Future.delayed(const Duration(seconds: 2));
@@ -447,22 +456,6 @@ class LandmarkRepository extends ChangeNotifier {
           break;
         }
       }
-    }
-  }
-
-  void _updateLandmarkStats(int landmarkId, double distance) {
-    final lmIndex = _landmarks.indexWhere((l) => l.id == landmarkId);
-    if (lmIndex != -1) {
-      final lm = _landmarks[lmIndex];
-      final newVisitCount = lm.visitCount + 1;
-      final newAvgDist = lm.avgDistance == 0
-          ? distance
-          : (lm.avgDistance * lm.visitCount + distance) / newVisitCount;
-
-      _landmarks[lmIndex] = lm.copyWith(
-        visitCount: newVisitCount,
-        avgDistance: newAvgDist,
-      );
     }
   }
 

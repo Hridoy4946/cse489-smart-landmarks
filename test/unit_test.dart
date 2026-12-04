@@ -66,6 +66,22 @@ void main() {
             200,
             headers: {'content-type': 'application/json'},
           );
+        } else if (url.contains('action=create_landmark')) {
+          return http.Response(
+            jsonEncode({
+              'id': 100,
+              'title': 'New Custom Landmark',
+              'lat': 23.8103,
+              'lon': 90.4125,
+              'image': '',
+              'is_active': 1,
+              'visit_count': 0,
+              'avg_distance': 0.0,
+              'score': 50.0,
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
         }
         return http.Response('Not Found', 404);
       });
@@ -93,6 +109,19 @@ void main() {
       expect(repository.lastSyncedAt, null);
       await repository.fetchLandmarks();
       expect(repository.lastSyncedAt != null, true);
+    });
+
+    test('createLandmark adds new landmark to repository list and updates state', () async {
+      final initialCount = repository.landmarks.length;
+      final success = await repository.createLandmark(
+        title: 'New Custom Landmark',
+        lat: 23.8103,
+        lon: 90.4125,
+      );
+
+      expect(success, true);
+      expect(repository.landmarks.length, initialCount + 1);
+      expect(repository.landmarks.any((l) => l.title == 'New Custom Landmark'), true);
     });
 
     test('Landmark.fromJson preserves genuine score and clamps to [0.0, 100.0]', () {

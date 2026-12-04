@@ -389,8 +389,10 @@ class _LandmarksListScreenState extends State<LandmarksListScreen> with Automati
   }
 
   List<Landmark> _getFilteredAndSortedLandmarks() {
+    final cleanQuery = _searchQuery.trim().toLowerCase();
+
     final list = widget.repository.landmarks.where((lm) {
-      final matchesSearch = lm.title.toLowerCase().contains(_searchQuery.toLowerCase());
+      final matchesSearch = cleanQuery.isEmpty || lm.title.toLowerCase().contains(cleanQuery);
       bool matchesScore = true;
       switch (_filterOption) {
         case ScoreFilterOption.nearby:
