@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'screens/splash_screen.dart';
+import 'services/background_worker.dart';
 import 'services/landmark_repository.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await BackgroundWorker.initialize();
   runApp(const SmartLandmarksApp());
 }
 

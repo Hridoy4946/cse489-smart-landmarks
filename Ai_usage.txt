@@ -8,24 +8,26 @@ Project: Smart Geo-Tagged Landmarks Application
 
 AI TOOLS USED
 -------------
-- AI Assistant / Coding Agent (LLM based)
+- Gemini / LLM Coding Assistant
 
 PURPOSE & SCOPE OF AI USAGE
 ---------------------------
 1. Architectural Scaffolding & Design: Assisting with clean Repository pattern design,
    reactive state management (`ChangeNotifier`), data model serializations (`Landmark`, `VisitJob`, `VisitRecord`),
    and modular screen/widget breakdown.
-2. Network & Offline Queue Logic: Assisting with `ApiService` HTTP client setup, safe WAF/HTML
-   response decoding (`_safeJsonDecode`), asynchronous background job status polling (`_pollJobStatus`),
-   and offline queue management (`SharedPreferences` + `connectivity_plus`).
-3. UI/UX Dark Glassmorphism Refinement: Assisting with dark theme palette customization (`#0F172A` / `#1E293B`),
-   glassmorphic containers, custom gestures (double-tap quick visit & pull-to-refresh), native dark launch
-   background setup, and `SplashScreen` setup.
+2. Background Workmanager & Offline Queue Logic: Assisting with Flutter `workmanager` integration,
+   top-level `@pragma('vm:entry-point') callbackDispatcher()` setup, background job polling tasks (`pollJobStatus`)
+   and offline queue draining tasks (`syncOfflineQueue`) with network constraints and exponential backoff,
+   `SharedPreferences` + `connectivity_plus` persistence, and safe WAF/HTML response decoding (`_safeJsonDecode`).
+3. Proximity, Caching & UI/UX Dark Glassmorphism Refinement: Assisting with Haversine distance calculation,
+   proximity sorting (`Nearest First`) and `Nearby (< 100 km)` filtering, `lastSyncedAt` tracking and API-key reset
+   logic, location permission/service feedback, dark theme palette customization (`#0F172A` / `#1E293B`),
+   glassmorphic containers, custom gestures, native dark launch background setup, and `SplashScreen` setup.
 4. Testing & Quality Assurance: Assisting with mock HTTP unit test suite creation (`MockClient`),
-   static code analysis checks (`dart analyze`), and ensuring 100% passing test cases.
+   static code analysis checks (`dart analyze`), test execution (`flutter test`), and `app/` folder synchronization.
 
 DECLARATION
 -----------
-All core business logic, API endpoint wiring, UI layouts, defensive JSON parsing, offline caching,
-and background job polling mechanisms were developed, audited, and verified by the student in accordance
-with the CSE 489 academic integrity guidelines.
+All core business logic, API endpoint wiring, Workmanager background tasks, UI layouts, defensive JSON parsing,
+offline caching, coordinate configuration (`23.7734542`, `90.4244838`), and repository state updates were
+reviewed, audited, and verified by the student in accordance with the CSE 489 academic integrity guidelines.

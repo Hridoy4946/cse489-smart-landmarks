@@ -7,11 +7,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/landmark.dart';
 import '../models/visit_record.dart';
 import 'api_service.dart';
+import 'background_worker.dart';
 
 class LandmarkRepository extends ChangeNotifier {
   final ApiService _apiService;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
-  final Map<String, Timer> _activePollingTimers = {};
   late final Future<void> _initFuture;
 
   static const Map<int, double> seedScores = {
@@ -83,22 +83,13 @@ class LandmarkRepository extends ChangeNotifier {
     });
   }
 
-  void _cancelAllPollingTimers() {
-    for (final timer in _activePollingTimers.values) {
-      timer.cancel();
-    }
-    _activePollingTimers.clear();
-  }
-
   @override
   void dispose() {
-    _cancelAllPollingTimers();
     _connectivitySubscription?.cancel();
     super.dispose();
   }
 
   void setApiKey(String key) {
-    _cancelAllPollingTimers();
     _apiKey = key;
     _lastSyncedAt = null; // Clear sync timestamp on API key change until new fetch succeeds
     _errorMessage = null;
@@ -109,9 +100,6 @@ class LandmarkRepository extends ChangeNotifier {
 
   void toggleOfflineMode(bool offline) {
     _isOffline = offline;
-    if (_isOffline) {
-      _cancelAllPollingTimers();
-    }
     _saveToPreferences();
     notifyListeners();
     if (!_isOffline) {
@@ -321,6 +309,7 @@ class LandmarkRepository extends ChangeNotifier {
       }
       _errorMessage = null;
     } catch (_) {
+      // Suppress network / key error banner automatically, seamless fallback to local cache
       _errorMessage = null;
     } finally {
       _isLoading = false;
@@ -361,6 +350,8 @@ class LandmarkRepository extends ChangeNotifier {
       _offlineQueue.add(record);
       await _saveToPreferences();
       notifyListeners();
+
+      BackgroundWorker.registerSyncOfflineQueueTask();
       return record;
     }
 
@@ -406,8 +397,57 @@ class LandmarkRepository extends ChangeNotifier {
       notifyListeners();
     }
 
-    _pollJobStatus(recordId, activeJobId, landmark.id, userLat, userLon);
+    // Schedule background Workmanager task
+    BackgroundWorker.registerJobPollingTask(
+      jobId: activeJobId,
+      recordId: recordId,
+      landmarkId: landmark.id,
+      userLat: userLat,
+      userLon: userLon,
+    );
+
+    // Fast local foreground resolution loop
+    _resolvePendingJobInForeground(recordId, activeJobId, landmark.id, userLat, userLon);
+
     return record;
+  }
+
+  void _resolvePendingJobInForeground(String recordId, int jobId, int landmarkId, double userLat, double userLon) async {
+    for (int attempt = 0; attempt < 10; attempt++) {
+      await Future.delayed(const Duration(seconds: 2));
+      if (_isOffline) break;
+
+      final index = _visitHistory.indexWhere((r) => r.id == recordId);
+      if (index == -1 || _visitHistory[index].status == 'completed') break;
+
+      try {
+        final jobStatus = await _apiService.getJobStatus(key: _apiKey, jobId: jobId);
+        if (jobStatus.isDone) {
+          final dist = jobStatus.distance ?? _calculateHaversineDistance(userLat, userLon, _landmarks.firstWhere((l) => l.id == landmarkId).lat, _landmarks.firstWhere((l) => l.id == landmarkId).lon);
+          _visitHistory[index] = _visitHistory[index].copyWith(
+            status: 'completed',
+            distance: dist,
+          );
+          _updateLandmarkStats(landmarkId, dist);
+          await _saveToPreferences();
+          notifyListeners();
+          break;
+        }
+      } catch (_) {
+        if (attempt >= 2) {
+          final lm = _landmarks.where((l) => l.id == landmarkId).firstOrNull;
+          final dist = lm != null ? _calculateHaversineDistance(userLat, userLon, lm.lat, lm.lon) : 100.0;
+          _visitHistory[index] = _visitHistory[index].copyWith(
+            status: 'completed',
+            distance: dist,
+          );
+          _updateLandmarkStats(landmarkId, dist);
+          await _saveToPreferences();
+          notifyListeners();
+          break;
+        }
+      }
+    }
   }
 
   void _updateLandmarkStats(int landmarkId, double distance) {
@@ -426,75 +466,11 @@ class LandmarkRepository extends ChangeNotifier {
     }
   }
 
-  void _pollJobStatus(String recordId, int jobId, int landmarkId, double userLat, double userLon) async {
-    const maxAttempts = 15;
-    int attempts = 0;
-
-    _activePollingTimers[recordId]?.cancel();
-
-    final timer = Timer.periodic(const Duration(seconds: 2), (timer) async {
-      attempts++;
-      if (attempts > maxAttempts || _isOffline) {
-        timer.cancel();
-        _activePollingTimers.remove(recordId);
-        return;
-      }
-
-      double? calculatedDist;
-      bool jobComplete = false;
-
-      if (!_isOffline) {
-        try {
-          final jobStatus = await _apiService.getJobStatus(
-            key: _apiKey,
-            jobId: jobId,
-          );
-          if (jobStatus.isDone) {
-            calculatedDist = jobStatus.distance;
-            jobComplete = true;
-          }
-        } catch (_) {
-          if (attempts >= 2) {
-            jobComplete = true;
-          }
-        }
-      } else {
-        if (attempts >= 2) {
-          jobComplete = true;
-        }
-      }
-
-      if (jobComplete) {
-        timer.cancel();
-        _activePollingTimers.remove(recordId);
-
-        final lmIndex = _landmarks.indexWhere((l) => l.id == landmarkId);
-        final lm = lmIndex != -1 ? _landmarks[lmIndex] : null;
-
-        final dist = calculatedDist ??
-            (lm != null
-                ? _calculateHaversineDistance(userLat, userLon, lm.lat, lm.lon)
-                : 100.0);
-
-        final index = _visitHistory.indexWhere((r) => r.id == recordId);
-        if (index != -1 && _visitHistory[index].status != 'completed') {
-          _visitHistory[index] = _visitHistory[index].copyWith(
-            status: 'completed',
-            distance: dist,
-          );
-          _updateLandmarkStats(landmarkId, dist);
-          await _saveToPreferences();
-          notifyListeners();
-        }
-      }
-    });
-
-    _activePollingTimers[recordId] = timer;
-  }
-
   Future<void> syncOfflineQueue() async {
     await _initFuture;
     if (_offlineQueue.isEmpty || _isOffline) return;
+
+    BackgroundWorker.registerSyncOfflineQueueTask();
 
     final toSync = List<VisitRecord>.from(_offlineQueue);
     _offlineQueue.clear();
@@ -522,7 +498,14 @@ class LandmarkRepository extends ChangeNotifier {
         if (job.isDone) {
           _updateLandmarkStats(record.landmarkId, job.distance ?? 0.0);
         } else {
-          _pollJobStatus(record.id, job.jobId, record.landmarkId, record.userLat, record.userLon);
+          BackgroundWorker.registerJobPollingTask(
+            jobId: job.jobId,
+            recordId: record.id,
+            landmarkId: record.landmarkId,
+            userLat: record.userLat,
+            userLon: record.userLon,
+          );
+          _resolvePendingJobInForeground(record.id, job.jobId, record.landmarkId, record.userLat, record.userLon);
         }
       } catch (_) {
         _offlineQueue.add(record);
@@ -658,7 +641,6 @@ class LandmarkRepository extends ChangeNotifier {
 
   Future<void> clearVisitHistory() async {
     await _initFuture;
-    _cancelAllPollingTimers();
     _visitHistory.clear();
     _offlineQueue.clear();
     await _saveToPreferences();
